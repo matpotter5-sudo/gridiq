@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 const navLinks = ["NFL", "Scores", "Players", "Teams", "Contracts"];
 
 const quickSearches = [
-  "Patrick Mahomes",
-  "Jerry Rice",
-  "Tom Brady",
-  "Lamar Jackson",
-  "Barry Sanders",
-  "Peyton Manning",
+  { name: "Patrick Mahomes", id: 18890 },
+  { name: "Jerry Rice", id: null },
+  { name: "Tom Brady", id: 13995 },
+  { name: "Lamar Jackson", id: 20734 },
+  { name: "Barry Sanders", id: null },
+  { name: "Peyton Manning", id: null },
 ];
 
 type ApiTeam = {
@@ -134,13 +135,22 @@ export default function Home() {
 
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {quickSearches.map((player) => (
-              <button
-                key={player}
-                className="rounded-full border border-white/10 bg-[#13161d] px-4 py-2 text-sm text-[#f0f2f8] transition hover:border-[#e8ff5a]/60 hover:text-[#e8ff5a]"
-                type="button"
-              >
-                {player}
-              </button>
+              player.id ? (
+                <Link
+                  key={player.name}
+                  className="rounded-full border border-white/10 bg-[#13161d] px-4 py-2 text-sm text-[#f0f2f8] transition hover:border-[#e8ff5a]/60 hover:text-[#e8ff5a]"
+                  href={`/players/${player.id}`}
+                >
+                  {player.name}
+                </Link>
+              ) : (
+                <span
+                  key={player.name}
+                  className="rounded-full border border-white/10 bg-[#13161d] px-4 py-2 text-sm text-[#f0f2f8]"
+                >
+                  {player.name}
+                </span>
+              )
             ))}
           </div>
         </section>
