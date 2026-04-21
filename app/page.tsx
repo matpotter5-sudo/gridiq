@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
 const navLinks = ["NFL", "Scores", "Players", "Teams", "Contracts"];
 
 const quickSearches = [
@@ -9,40 +13,11 @@ const quickSearches = [
   "Peyton Manning",
 ];
 
-const nflTeams = [
-  { abbr: "ARI", color: "#97233f" },
-  { abbr: "ATL", color: "#a71930" },
-  { abbr: "BAL", color: "#241773" },
-  { abbr: "BUF", color: "#00338d" },
-  { abbr: "CAR", color: "#0085ca" },
-  { abbr: "CHI", color: "#0b162a" },
-  { abbr: "CIN", color: "#fb4f14" },
-  { abbr: "CLE", color: "#311d00" },
-  { abbr: "DAL", color: "#003594" },
-  { abbr: "DEN", color: "#fb4f14" },
-  { abbr: "DET", color: "#0076b6" },
-  { abbr: "GB", color: "#203731" },
-  { abbr: "HOU", color: "#03202f" },
-  { abbr: "IND", color: "#002c5f" },
-  { abbr: "JAX", color: "#006778" },
-  { abbr: "KC", color: "#e31837" },
-  { abbr: "LV", color: "#000000" },
-  { abbr: "LAC", color: "#0080c6" },
-  { abbr: "LAR", color: "#003594" },
-  { abbr: "MIA", color: "#008e97" },
-  { abbr: "MIN", color: "#4f2683" },
-  { abbr: "NE", color: "#002244" },
-  { abbr: "NO", color: "#d3bc8d" },
-  { abbr: "NYG", color: "#0b2265" },
-  { abbr: "NYJ", color: "#125740" },
-  { abbr: "PHI", color: "#004c54" },
-  { abbr: "PIT", color: "#ffb612" },
-  { abbr: "SEA", color: "#002244" },
-  { abbr: "SF", color: "#aa0000" },
-  { abbr: "TB", color: "#d50a0a" },
-  { abbr: "TEN", color: "#0c2340" },
-  { abbr: "WAS", color: "#5a1414" },
-];
+type ApiTeam = {
+  Key: string;
+  City: string;
+  PrimaryColor?: string | null;
+};
 
 const historyEvents = [
   { date: "Apr 19, 1987", headline: "Reggie White records three sacks in USFL finale before NFL rise" },
@@ -59,6 +34,41 @@ const topPassers = [
 ];
 
 export default function Home() {
+  const [teams, setTeams] = useState<ApiTeam[]>([]);
+  const [loadingTeams, setLoadingTeams] = useState(true);
+  const [teamsError, setTeamsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadTeams = async () => {
+      try {
+        setLoadingTeams(true);
+        setTeamsError(null);
+
+        const response = await fetch("/api/teams");
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data?.error ?? "Failed to fetch teams.");
+        }
+
+        setTeams(Array.isArray(data) ? data : []);
+      } catch (error) {
+        setTeamsError(
+          error instanceof Error ? error.message : "Failed to load teams.",
+        );
+      } finally {
+        setLoadingTeams(false);
+      }
+    };
+
+    void loadTeams();
+  }, []);
+
+  const formatTeamColor = (primaryColor?: string | null) => {
+    if (!primaryColor) return "#7a8099";
+    return primaryColor.startsWith("#") ? primaryColor : `#${primaryColor}`;
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0c10] text-[#f0f2f8] antialiased">
       <nav className="sticky top-0 z-30 border-b border-white/10 bg-[#0a0c10]/90 backdrop-blur-xl">
@@ -141,19 +151,34 @@ export default function Home() {
               Browse by team
             </h2>
             <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-              {nflTeams.map((team) => (
-                <button
-                  key={team.abbr}
-                  className="flex flex-col items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0f1218] px-3 py-3 text-sm font-semibold text-[#f0f2f8] transition hover:border-white/25"
-                  type="button"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: team.color }}
-                  />
-                  {team.abbr}
-                </button>
-              ))}
+              {loadingTeams && (
+                <p className="col-span-full text-sm text-[#7a8099]">
+                  Loading teams...
+                </p>
+              )}
+              {!loadingTeams && teamsError && (
+                <p className="col-span-full text-sm text-[#ff6b35]">
+                  {teamsError}
+                </p>
+              )}
+              {!loadingTeams &&
+                !teamsError &&
+                teams.map((team) => (
+                  <button
+                    key={team.Key}
+                    className="flex flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#0f1218] px-3 py-3 text-sm font-semibold text-[#f0f2f8] transition hover:border-white/25"
+                    type="button"
+                  >
+                    <span
+                      className="mb-1 h-2 w-2 rounded-full"
+                      style={{ backgroundColor: formatTeamColor(team.PrimaryColor) }}
+                    />
+                    <span>{team.Key}</span>
+                    <span className="text-[11px] font-normal text-[#7a8099]">
+                      {team.City}
+                    </span>
+                  </button>
+                ))}
             </div>
           </div>
 
