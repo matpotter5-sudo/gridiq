@@ -4,26 +4,43 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 
 type Player = {
-  PlayerID: number;
-  Name: string;
-  FirstName?: string;
-  LastName?: string;
-  EspnPlayerID?: number | null;
-  Team?: string;
-  PrimaryColor?: string | null;
-  Position?: string;
-  PhotoUrl?: string | null;
-  Height?: string | number | null;
-  Weight?: number | null;
-  Age?: number | null;
-  College?: string | null;
-  DraftYear?: number | null;
-  DraftRound?: number | null;
-  DraftPick?: number | null;
-  Experience?: number | null;
+  id: string;
+  firstName: string;
+  lastName: string;
+  team: string;
+  position: string;
+  height: string;
+  weight: number;
+  age: number;
+  college: string;
+  draftYear: number;
+  draftRound: number;
+  draftPick: number;
+  experience: number;
+  espnHeadshotId: number;
 };
 
-type PlayerStats = Record<string, number | string | null | undefined>;
+type PlayerStats = {
+  statsYear?: number;
+  passingYards?: number;
+  passingTouchdowns?: number;
+  passingCompletions?: number;
+  passingAttempts?: number;
+  passingRating?: number;
+  rushingYards?: number;
+  rushingTouchdowns?: number;
+  interceptions?: number;
+  carries?: number;
+  yardsPerCarry?: number;
+  receptions?: number;
+  receivingYards?: number;
+  receivingTouchdowns?: number;
+  yardsPerReception?: number;
+  longestReception?: number;
+  tackles?: number;
+  sacks?: number;
+  forcedFumbles?: number;
+};
 
 function valueOrDash(value: unknown) {
   return value === null || value === undefined || value === "" ? "-" : String(value);
@@ -34,36 +51,36 @@ function getKeyStatCards(position: string | undefined, stats: PlayerStats) {
 
   if (pos === "QB") {
     return [
-      { label: "Passing Yards", value: valueOrDash(stats.PassingYards) },
-      { label: "Passing TDs", value: valueOrDash(stats.PassingTouchdowns) },
-      { label: "Completions", value: valueOrDash(stats.PassingCompletions) },
-      { label: "QB Rating", value: valueOrDash(stats.PassingRating) },
+      { label: "Passing Yards", value: valueOrDash(stats.passingYards) },
+      { label: "Passing TDs", value: valueOrDash(stats.passingTouchdowns) },
+      { label: "Completions", value: valueOrDash(stats.passingCompletions) },
+      { label: "QB Rating", value: valueOrDash(stats.passingRating) },
     ];
   }
 
   if (pos === "RB") {
     return [
-      { label: "Rushing Yards", value: valueOrDash(stats.RushingYards) },
-      { label: "Rushing TDs", value: valueOrDash(stats.RushingTouchdowns) },
-      { label: "Carries", value: valueOrDash(stats.RushingAttempts) },
-      { label: "Yards/Carry", value: valueOrDash(stats.RushingYardsPerAttempt) },
+      { label: "Rushing Yards", value: valueOrDash(stats.rushingYards) },
+      { label: "Rushing TDs", value: valueOrDash(stats.rushingTouchdowns) },
+      { label: "Carries", value: valueOrDash(stats.carries) },
+      { label: "Yards/Carry", value: valueOrDash(stats.yardsPerCarry) },
     ];
   }
 
   if (pos === "WR" || pos === "TE") {
     return [
-      { label: "Receptions", value: valueOrDash(stats.Receptions) },
-      { label: "Receiving Yards", value: valueOrDash(stats.ReceivingYards) },
-      { label: "Receiving TDs", value: valueOrDash(stats.ReceivingTouchdowns) },
-      { label: "Avg/Catch", value: valueOrDash(stats.ReceivingYardsPerReception) },
+      { label: "Receptions", value: valueOrDash(stats.receptions) },
+      { label: "Receiving Yards", value: valueOrDash(stats.receivingYards) },
+      { label: "Receiving TDs", value: valueOrDash(stats.receivingTouchdowns) },
+      { label: "Avg/Catch", value: valueOrDash(stats.yardsPerReception) },
     ];
   }
 
   return [
-    { label: "Games", value: valueOrDash(stats.Games) },
-    { label: "Tackles", value: valueOrDash(stats.Tackles) },
-    { label: "Sacks", value: valueOrDash(stats.Sacks) },
-    { label: "Interceptions", value: valueOrDash(stats.Interceptions) },
+    { label: "Tackles", value: valueOrDash(stats.tackles) },
+    { label: "Sacks", value: valueOrDash(stats.sacks) },
+    { label: "Interceptions", value: valueOrDash(stats.interceptions) },
+    { label: "Forced Fumbles", value: valueOrDash(stats.forcedFumbles) },
   ];
 }
 
@@ -76,8 +93,7 @@ export default function PlayerProfilePage() {
   const [noStatsMessage, setNoStatsMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [photoSrc, setPhotoSrc] = useState<string | null>(null);
-  const [photoFallbackStage, setPhotoFallbackStage] = useState<"sportsdata" | "espn" | "initials">("sportsdata");
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -85,6 +101,7 @@ export default function PlayerProfilePage() {
         setLoading(true);
         setError(null);
         setNoStatsMessage(null);
+        setPhotoFailed(false);
 
         const [playerResponse, statsResponse] = await Promise.all([
           fetch(`/api/player/${playerId}`),
@@ -124,82 +141,63 @@ export default function PlayerProfilePage() {
     }
   }, [playerId]);
 
-  useEffect(() => {
-    if (!player) {
-      setPhotoSrc(null);
-      return;
-    }
-
-    setPhotoFallbackStage("sportsdata");
-
-    if (player.PhotoUrl) {
-      setPhotoSrc(player.PhotoUrl);
-      return;
-    }
-
-    if (player.EspnPlayerID) {
-      setPhotoFallbackStage("espn");
-      setPhotoSrc(
-        `https://a.espncdn.com/i/headshots/nfl/players/full/${player.EspnPlayerID}.png`,
-      );
-      return;
-    }
-
-    setPhotoFallbackStage("initials");
-    setPhotoSrc(null);
-  }, [player]);
-
   const keyStats = useMemo(
-    () => getKeyStatCards(player?.Position, stats ?? {}),
-    [player?.Position, stats],
+    () => getKeyStatCards(player?.position, stats ?? {}),
+    [player?.position, stats],
   );
 
-  const seasonRows = useMemo(
-    () => [
-      { label: "Games", value: valueOrDash(stats?.Games) },
-      { label: "Started", value: valueOrDash(stats?.Started) },
-      { label: "Passing Yards", value: valueOrDash(stats?.PassingYards) },
-      { label: "Passing TDs", value: valueOrDash(stats?.PassingTouchdowns) },
-      { label: "Rushing Yards", value: valueOrDash(stats?.RushingYards) },
-      { label: "Rushing TDs", value: valueOrDash(stats?.RushingTouchdowns) },
-      { label: "Receptions", value: valueOrDash(stats?.Receptions) },
-      { label: "Receiving Yards", value: valueOrDash(stats?.ReceivingYards) },
-      { label: "Receiving TDs", value: valueOrDash(stats?.ReceivingTouchdowns) },
-      { label: "Fantasy Points", value: valueOrDash(stats?.FantasyPoints) },
-    ],
-    [stats],
-  );
-  const statsYear = useMemo(() => {
-    const year = stats?.StatsYear;
-    if (typeof year === "number") return year;
-    if (typeof year === "string" && year.trim() !== "") return year;
-    return "2024";
-  }, [stats]);
+  const seasonRows = useMemo(() => {
+    const pos = player?.position?.toUpperCase() ?? "";
+    if (pos === "QB") {
+      return [
+        { label: "Passing Yards", value: valueOrDash(stats?.passingYards) },
+        { label: "Passing TDs", value: valueOrDash(stats?.passingTouchdowns) },
+        { label: "Completions", value: valueOrDash(stats?.passingCompletions) },
+        { label: "Attempts", value: valueOrDash(stats?.passingAttempts) },
+        { label: "Rating", value: valueOrDash(stats?.passingRating) },
+        { label: "Rushing Yards", value: valueOrDash(stats?.rushingYards) },
+        { label: "Rushing TDs", value: valueOrDash(stats?.rushingTouchdowns) },
+        { label: "Interceptions", value: valueOrDash(stats?.interceptions) },
+      ];
+    }
+    if (pos === "RB") {
+      return [
+        { label: "Rushing Yards", value: valueOrDash(stats?.rushingYards) },
+        { label: "Rushing TDs", value: valueOrDash(stats?.rushingTouchdowns) },
+        { label: "Carries", value: valueOrDash(stats?.carries) },
+        { label: "Yards/Carry", value: valueOrDash(stats?.yardsPerCarry) },
+        { label: "Receptions", value: valueOrDash(stats?.receptions) },
+        { label: "Receiving Yards", value: valueOrDash(stats?.receivingYards) },
+      ];
+    }
+    if (pos === "WR" || pos === "TE") {
+      return [
+        { label: "Receptions", value: valueOrDash(stats?.receptions) },
+        { label: "Receiving Yards", value: valueOrDash(stats?.receivingYards) },
+        { label: "Receiving TDs", value: valueOrDash(stats?.receivingTouchdowns) },
+        { label: "Yards/Reception", value: valueOrDash(stats?.yardsPerReception) },
+        { label: "Long Reception", value: valueOrDash(stats?.longestReception) },
+      ];
+    }
+    return [
+      { label: "Tackles", value: valueOrDash(stats?.tackles) },
+      { label: "Sacks", value: valueOrDash(stats?.sacks) },
+      { label: "Interceptions", value: valueOrDash(stats?.interceptions) },
+      { label: "Forced Fumbles", value: valueOrDash(stats?.forcedFumbles) },
+    ];
+  }, [player?.position, stats]);
+
+  const espnHeadshotUrl = useMemo(() => {
+    if (!player?.espnHeadshotId) return null;
+    return `https://a.espncdn.com/i/headshots/nfl/players/full/${player.espnHeadshotId}.png`;
+  }, [player?.espnHeadshotId]);
 
   const playerInitials = useMemo(() => {
-    const first = player?.FirstName?.charAt(0) ?? "";
-    const last = player?.LastName?.charAt(0) ?? "";
-    const initials = `${first}${last}`.trim();
-    return initials || player?.Name?.charAt(0) || "NFL";
-  }, [player]);
-
-  const avatarColor = useMemo(() => {
-    const teamColor = player?.PrimaryColor;
-    if (!teamColor) return "#1f2937";
-    return teamColor.startsWith("#") ? teamColor : `#${teamColor}`;
-  }, [player?.PrimaryColor]);
-
-  const handlePhotoError = () => {
-    if (photoFallbackStage === "sportsdata" && player?.EspnPlayerID) {
-      setPhotoFallbackStage("espn");
-      setPhotoSrc(
-        `https://a.espncdn.com/i/headshots/nfl/players/full/${player.EspnPlayerID}.png`,
-      );
-      return;
-    }
-    setPhotoFallbackStage("initials");
-    setPhotoSrc(null);
-  };
+    const first = player?.firstName?.charAt(0) ?? "";
+    const last = player?.lastName?.charAt(0) ?? "";
+    const initials = `${first}${last}`.toUpperCase();
+    return initials || "NFL";
+  }, [player?.firstName, player?.lastName]);
 
   return (
     <div className="min-h-screen bg-[#0a0c10] px-6 py-10 text-[#f0f2f8] lg:px-10">
@@ -220,17 +218,16 @@ export default function PlayerProfilePage() {
           <>
             <section className="rounded-2xl border border-white/10 bg-[#13161d] p-6 md:p-8">
               <div className="flex flex-col items-start gap-6 md:flex-row md:items-center">
-                {photoSrc && photoFallbackStage !== "initials" ? (
+                {!photoFailed && espnHeadshotUrl ? (
                   <img
-                    alt={player.Name}
+                    alt={`${player.firstName} ${player.lastName}`}
                     className="h-32 w-32 rounded-2xl border border-white/10 object-cover"
-                    onError={handlePhotoError}
-                    src={photoSrc}
+                    onError={() => setPhotoFailed(true)}
+                    src={espnHeadshotUrl}
                   />
                 ) : (
                   <div
-                    className="flex h-32 w-32 items-center justify-center rounded-full border border-white/10 text-3xl font-semibold text-[#f0f2f8]"
-                    style={{ backgroundColor: avatarColor }}
+                    className="flex h-32 w-32 items-center justify-center rounded-full border border-white/10 bg-[#2a2e3a] text-3xl font-semibold text-[#f0f2f8]"
                   >
                     {playerInitials}
                   </div>
@@ -241,10 +238,10 @@ export default function PlayerProfilePage() {
                     Player Profile
                   </p>
                   <h1 className="mt-2 font-[family-name:var(--font-oswald)] text-4xl md:text-5xl">
-                    {player.Name}
+                    {player.firstName} {player.lastName}
                   </h1>
                   <p className="mt-2 text-[#7a8099]">
-                    {valueOrDash(player.Team)} • {valueOrDash(player.Position)}
+                    {valueOrDash(player.team)} • {valueOrDash(player.position)}
                   </p>
                 </div>
               </div>
@@ -274,42 +271,42 @@ export default function PlayerProfilePage() {
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <dt className="text-[#7a8099]">Height</dt>
-                    <dd>{valueOrDash(player.Height)}</dd>
+                    <dd>{valueOrDash(player.height)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">Weight</dt>
-                    <dd>{valueOrDash(player.Weight)}</dd>
+                    <dd>{valueOrDash(player.weight)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">Age</dt>
-                    <dd>{valueOrDash(player.Age)}</dd>
+                    <dd>{valueOrDash(player.age)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">College</dt>
-                    <dd>{valueOrDash(player.College)}</dd>
+                    <dd>{valueOrDash(player.college)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">Draft Year</dt>
-                    <dd>{valueOrDash(player.DraftYear)}</dd>
+                    <dd>{valueOrDash(player.draftYear)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">Draft Round</dt>
-                    <dd>{valueOrDash(player.DraftRound)}</dd>
+                    <dd>{valueOrDash(player.draftRound)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">Draft Pick</dt>
-                    <dd>{valueOrDash(player.DraftPick)}</dd>
+                    <dd>{valueOrDash(player.draftPick)}</dd>
                   </div>
                   <div>
                     <dt className="text-[#7a8099]">Experience</dt>
-                    <dd>{valueOrDash(player.Experience)}</dd>
+                    <dd>{valueOrDash(player.experience)}</dd>
                   </div>
                 </dl>
               </article>
 
               <article className="rounded-2xl border border-white/10 bg-[#13161d] p-6">
                 <h2 className="font-[family-name:var(--font-oswald)] text-2xl">
-                  Season Stats ({statsYear})
+                  Season Stats ({stats?.statsYear ?? 2024})
                 </h2>
                 {noStatsMessage ? (
                   <div className="mt-4 rounded-xl border border-white/10 bg-[#0f1218] p-4">
